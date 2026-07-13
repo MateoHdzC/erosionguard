@@ -333,6 +333,7 @@ def analyze_git_snapshot(
         loaded.resolved_commit,
         functions,
         analyzed_file_count=len(loaded.sources),
+        complexity_threshold=complexity_threshold,
     )
     return GitSnapshotResult(
         resolved_commit=loaded.resolved_commit,

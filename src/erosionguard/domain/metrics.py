@@ -27,6 +27,7 @@ def aggregate_snapshot(
     *,
     analyzed_file_count: int,
     parse_failures: Iterable[str] = (),
+    complexity_threshold: int = 10,
 ) -> SnapshotMetric:
     """Aggregate functions into a deterministic, zero-safe snapshot metric."""
 
@@ -42,4 +43,5 @@ def aggregate_snapshot(
         erosion_ratio=erosion_ratio,
         parse_failures=tuple(parse_failures),
         analyzed_file_count=analyzed_file_count,
+        complexity_threshold=complexity_threshold,
     )

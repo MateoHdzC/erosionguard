@@ -52,10 +52,17 @@ class SnapshotMetric:
     erosion_ratio: float
     parse_failures: tuple[str, ...]
     analyzed_file_count: int
+    complexity_threshold: int = 10
 
     def __post_init__(self) -> None:
         if not self.source_label:
             raise ValueError("source_label must not be empty")
+        if (
+            isinstance(self.complexity_threshold, bool)
+            or not isinstance(self.complexity_threshold, int)
+            or self.complexity_threshold < 0
+        ):
+            raise ValueError("complexity threshold must be a non-negative integer")
         if self.analyzed_file_count < 0:
             raise ValueError("analyzed_file_count must not be negative")
         values = (self.total_mass, self.high_complexity_mass, self.erosion_ratio)
@@ -69,6 +76,15 @@ class SnapshotMetric:
             raise ValueError("erosion ratio must be within [0, 1]")
         if tuple(sorted(self.functions, key=function_sort_key)) != self.functions:
             raise ValueError("functions must use deterministic sort order")
+
+        if any(
+            item.high_complexity
+            != (item.cyclomatic_complexity > self.complexity_threshold)
+            for item in self.functions
+        ):
+            raise ValueError(
+                "function high-complexity state does not match snapshot threshold"
+            )
 
         expected_total = math.fsum(item.mass for item in self.functions)
         expected_high = math.fsum(

@@ -347,6 +347,7 @@ def analyze_directory_snapshot(
         source_label or loaded.source_label,
         functions,
         analyzed_file_count=len(loaded.sources),
+        complexity_threshold=complexity_threshold,
     )
     return DirectorySnapshotResult(
         snapshot=snapshot,
