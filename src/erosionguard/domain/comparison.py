@@ -152,6 +152,31 @@ class ComparisonReport:
         if self.policy_passed != (not self.policy_reasons):
             raise ValueError("policy verdict and reasons are inconsistent")
 
+        base_by_identity = _index_functions(self.base)
+        head_by_identity = _index_functions(self.head)
+        expected_identities = (
+            base_by_identity.keys() | head_by_identity.keys()
+        )
+        delta_by_identity = {
+            (item.path, item.qualified_name): item
+            for item in self.function_deltas
+        }
+        if (
+            len(delta_by_identity) != len(self.function_deltas)
+            or delta_by_identity.keys() != expected_identities
+        ):
+            raise ValueError(
+                "function deltas do not provide exact snapshot identity coverage"
+            )
+        for identity, delta in delta_by_identity.items():
+            if (
+                delta.base != base_by_identity.get(identity)
+                or delta.head != head_by_identity.get(identity)
+            ):
+                raise ValueError(
+                    "function delta does not match source snapshot metrics"
+                )
+
         expected_function_order = tuple(
             sorted(
                 self.function_deltas,

@@ -286,6 +286,57 @@ class PolicyComparisonTest(unittest.TestCase):
         with self.assertRaises(FrozenInstanceError):
             PolicyConfig().max_new_high_complexity = 3  # type: ignore[misc]
 
+    def test_comparison_report_requires_exact_snapshot_identity_coverage(self) -> None:
+        stable = function("stable.py", "stable", 1, 1)
+        base = snapshot("base", stable)
+        head = snapshot("head", stable)
+
+        with self.assertRaisesRegex(ValueError, "identity coverage"):
+            ComparisonReport(
+                base=base,
+                head=head,
+                function_deltas=(),
+                contributors=(),
+                erosion_delta=0.0,
+                total_mass_delta=0.0,
+                high_complexity_mass_delta=0.0,
+                new_high_complexity_count=0,
+                policy_passed=True,
+                policy_reasons=(),
+            )
+
+    def test_comparison_report_rejects_substituted_snapshot_metrics(self) -> None:
+        actual = function("added.py", "added", 2, 1)
+        substituted = function("added.py", "added", 3, 1)
+        base = snapshot("base")
+        head = snapshot("head", actual)
+        false_delta = FunctionDelta(
+            path="added.py",
+            qualified_name="added",
+            classification="added",
+            base=None,
+            head=substituted,
+            mass_delta=substituted.mass,
+            cyclomatic_complexity_delta=3,
+            sloc_delta=1,
+            became_high_complexity=False,
+            ceased_high_complexity=False,
+        )
+
+        with self.assertRaisesRegex(ValueError, "snapshot metrics"):
+            ComparisonReport(
+                base=base,
+                head=head,
+                function_deltas=(false_delta,),
+                contributors=(false_delta,),
+                erosion_delta=0.0,
+                total_mass_delta=actual.mass,
+                high_complexity_mass_delta=0.0,
+                new_high_complexity_count=0,
+                policy_passed=True,
+                policy_reasons=(),
+            )
+
     def test_comparison_report_rejects_non_finite_derived_values(self) -> None:
         empty = snapshot("empty")
         with self.assertRaises(ValueError):
