@@ -223,6 +223,42 @@ class ComplexityConformanceTest(unittest.TestCase):
         self.assertEqual(by_name["outer"].mass, math.sqrt(3))
         self.assertEqual(by_name["outer.Worker.run"].sloc, 2)
 
+    def test_unicode_docstring_does_not_hide_same_line_code(self) -> None:
+        source = (
+            "def sample():\n"
+            "    \"\"\"🙂\"\"\"; 0\n"
+            "    return 1\n"
+        )
+        result = analyze_python_source("sample.py", source)
+        self.assertEqual(result[0].sloc, 3)
+        self.assertEqual(result[0].mass, math.sqrt(3))
+
+    def test_unicode_and_ascii_have_equal_nested_lambda_boundaries(self) -> None:
+        template = (
+            "def outer():\n"
+            "    rendered = f\"\"\"{(\n"
+            "        lambda: {literal})()\n"
+            "    }\"\"\"\n"
+            "    return rendered\n"
+        )
+        ascii_result = analyze_python_source(
+            "sample.py",
+            template.replace("{literal}", '"x"'),
+        )
+        unicode_result = analyze_python_source(
+            "sample.py",
+            template.replace("{literal}", '"🙂"'),
+        )
+        ascii_outer = next(
+            item for item in ascii_result if item.qualified_name == "outer"
+        )
+        unicode_outer = next(
+            item for item in unicode_result if item.qualified_name == "outer"
+        )
+        self.assertEqual(ascii_outer.sloc, 5)
+        self.assertEqual(unicode_outer.sloc, ascii_outer.sloc)
+        self.assertEqual(unicode_outer.mass, ascii_outer.mass)
+
     def test_multiline_fstring_lambda_has_deterministic_line_ownership(self) -> None:
         source = (
             "def outer():\n"

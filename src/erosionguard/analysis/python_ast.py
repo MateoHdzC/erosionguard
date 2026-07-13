@@ -45,16 +45,44 @@ def _is_leading_docstring(node: ast.Expr) -> bool:
     return isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
 
 
-def _node_span(node: ast.AST) -> tuple[tuple[int, int], tuple[int, int]]:
+def _character_column(line: str, byte_column: int) -> int:
+    """Convert a CPython UTF-8 byte offset into a Python string column."""
+
+    if byte_column < 0:
+        raise ValueError("AST column offsets must not be negative")
+    consumed_bytes = 0
+    for character_column, character in enumerate(line):
+        if consumed_bytes == byte_column:
+            return character_column
+        consumed_bytes += len(character.encode("utf-8"))
+        if consumed_bytes > byte_column:
+            raise ValueError("AST column offset splits a UTF-8 character")
+    if consumed_bytes == byte_column:
+        return len(line)
+    raise ValueError("AST column offset exceeds its source line")
+
+
+def _node_span(
+    node: ast.AST,
+    source_lines: tuple[str, ...],
+) -> tuple[tuple[int, int], tuple[int, int]]:
     start_line = node.lineno  # type: ignore[attr-defined]
-    start_column = node.col_offset  # type: ignore[attr-defined]
+    start_byte_column = node.col_offset  # type: ignore[attr-defined]
     decorators = getattr(node, "decorator_list", ())
     if decorators:
         start_line = min(decorator.lineno for decorator in decorators)
     end_line = node.end_lineno  # type: ignore[attr-defined]
-    end_column = node.end_col_offset  # type: ignore[attr-defined]
-    if end_line is None or end_column is None:
+    end_byte_column = node.end_col_offset  # type: ignore[attr-defined]
+    if end_line is None or end_byte_column is None:
         raise ValueError("AST node does not expose a complete source span")
+    start_column = _character_column(
+        source_lines[start_line - 1],
+        start_byte_column,
+    )
+    end_column = _character_column(
+        source_lines[end_line - 1],
+        end_byte_column,
+    )
     return (start_line, start_column), (end_line, end_column)
 
 
@@ -158,7 +186,9 @@ def _physical_sloc(
     excluded_nodes: tuple[ast.AST, ...] = _nested_units(node)
     if excluded_docstring is not None:
         excluded_nodes = (*excluded_nodes, excluded_docstring)
-    excluded_spans = tuple(_node_span(item) for item in excluded_nodes)
+    excluded_spans = tuple(
+        _node_span(item, source_lines) for item in excluded_nodes
+    )
     lines: set[int] = set()
     end_line = node.end_lineno
     if end_line is None:
