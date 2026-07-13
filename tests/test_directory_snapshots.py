@@ -4,6 +4,7 @@ from dataclasses import FrozenInstanceError
 import math
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -166,6 +167,116 @@ class DirectorySnapshotTest(unittest.TestCase):
                 ("skipped symlink outside root: external.py",),
             )
             self.assertIn(result.snapshot.functions[0].path, {"alias.py", "source.py"})
+
+    def test_resolved_entry_outside_root_is_skipped_even_without_symlink_flag(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            root = parent / "root"
+            root.mkdir()
+            escaped = root / "escaped.py"
+            escaped.write_text("def should_not_run():\n    pass\n")
+            outside = parent / "outside.py"
+            outside.write_text("def outside():\n    pass\n")
+            outside_resolved = outside.resolve()
+            original_resolve = Path.resolve
+
+            def controlled_resolve(
+                candidate: Path,
+                strict: bool = False,
+            ) -> Path:
+                if candidate == escaped:
+                    return outside_resolved
+                return original_resolve(candidate, strict=strict)
+
+            with patch.object(Path, "resolve", controlled_resolve):
+                result = analyze_directory_snapshot(root)
+
+            self.assertEqual(result.snapshot.analyzed_file_count, 0)
+            self.assertEqual(result.snapshot.functions, ())
+            self.assertEqual(
+                result.diagnostics,
+                ("skipped filesystem entry outside root: escaped.py",),
+            )
+
+    @unittest.skipUnless(
+        os.name == "nt" and hasattr(Path, "is_junction"),
+        "Windows junction support required",
+    )
+    def test_windows_junction_escape_is_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            root = parent / "root"
+            outside = parent / "outside"
+            root.mkdir()
+            outside.mkdir()
+            (outside / "escaped.py").write_text("def escaped():\n    pass\n")
+            junction = root / "junction"
+            creation = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(junction), str(outside)],
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+            if creation.returncode != 0 or not junction.is_junction():
+                self.skipTest(f"junction creation unavailable: {creation.stderr}")
+
+            result = analyze_directory_snapshot(root)
+
+            self.assertEqual(result.snapshot.analyzed_file_count, 0)
+            self.assertEqual(
+                result.diagnostics,
+                ("skipped filesystem entry outside root: junction",),
+            )
+
+    def test_backslash_custom_glob_uses_posix_path_semantics(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package = root / "pkg"
+            package.mkdir()
+            (package / "skip.py").write_text("def skip():\n    pass\n")
+            (package / "keep.py").write_text("def keep():\n    pass\n")
+
+            result = analyze_directory_snapshot(
+                root,
+                exclude_globs=(r"pkg\skip.py",),
+            )
+
+            self.assertEqual(
+                [item.path for item in result.snapshot.functions],
+                ["pkg/keep.py"],
+            )
+
+    def test_empty_and_absolute_custom_globs_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for pattern, message in (
+                ("", "must not be empty"),
+                ("   ", "must not be empty"),
+                ("/absolute/*.py", "must be relative"),
+            ):
+                with self.subTest(pattern=pattern):
+                    with self.assertRaisesRegex(DirectorySnapshotError, message):
+                        DirectorySourceProvider(
+                            root,
+                            exclude_globs=(pattern,),
+                        ).load()
+
+    def test_max_files_allows_exact_limit_and_rejects_one_over(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "a.py").write_text("def a():\n    pass\n")
+            (root / "b.py").write_text("def b():\n    pass\n")
+
+            exact = DirectorySourceProvider(root, max_files=2).load()
+            self.assertEqual([source.path for source in exact.sources], ["a.py", "b.py"])
+
+            with self.assertRaisesRegex(
+                DirectorySnapshotError,
+                "Python file limit exceeded: 1",
+            ):
+                DirectorySourceProvider(root, max_files=1).load()
 
     def test_empty_and_no_function_trees_are_zero_safe(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

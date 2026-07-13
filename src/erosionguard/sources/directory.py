@@ -75,6 +75,26 @@ def _normalized_relative(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
+def _normalize_custom_globs(patterns: Iterable[str]) -> tuple[str, ...]:
+    normalized: list[str] = []
+    for pattern in patterns:
+        if not pattern.strip():
+            raise DirectorySnapshotError("exclusion glob must not be empty")
+        candidate = pattern.replace("\\", "/")
+        pure = PurePosixPath(candidate)
+        if pure.is_absolute() or (pure.parts and pure.parts[0].endswith(":")):
+            raise DirectorySnapshotError(
+                f"exclusion glob must be relative: {pattern}"
+            )
+        normalized.append(candidate)
+    return tuple(normalized)
+
+
+def _outside_diagnostic(entry: Path, relative: str) -> str:
+    kind = "symlink" if entry.is_symlink() else "filesystem entry"
+    return f"skipped {kind} outside root: {relative}"
+
+
 def _matches_pattern(path: str, pattern: str) -> bool:
     candidate = PurePosixPath(path)
     if candidate.match(pattern):
@@ -114,7 +134,10 @@ class DirectorySourceProvider:
     ) -> None:
         self._root = Path(root)
         self._include_roots = tuple(Path(item) for item in include_roots)
-        self._exclude_globs = (*DEFAULT_EXCLUDE_GLOBS, *tuple(exclude_globs))
+        self._exclude_globs = (
+            *DEFAULT_EXCLUDE_GLOBS,
+            *_normalize_custom_globs(exclude_globs),
+        )
         self._max_files = max_files
 
     def load(self) -> DirectorySourceResult:
@@ -198,6 +221,10 @@ class DirectorySourceProvider:
                 raise DirectorySnapshotError(
                     f"cannot resolve {relative}: {_error_detail(error)}"
                 ) from error
+            if not _inside_root(resolved_directory, root):
+                relative = _normalized_relative(directory, root)
+                diagnostics.add(_outside_diagnostic(directory, relative))
+                continue
             if resolved_directory in visited_directories:
                 continue
             visited_directories.add(resolved_directory)
@@ -221,8 +248,8 @@ class DirectorySourceProvider:
                         f"cannot resolve {relative}: {_error_detail(error)}"
                     ) from error
 
-                if entry.is_symlink() and not _inside_root(resolved, root):
-                    diagnostics.add(f"skipped symlink outside root: {relative}")
+                if not _inside_root(resolved, root):
+                    diagnostics.add(_outside_diagnostic(entry, relative))
                     continue
 
                 is_directory = resolved.is_dir()
