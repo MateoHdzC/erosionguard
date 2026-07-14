@@ -166,7 +166,9 @@ class GitSourceProviderTest(unittest.TestCase):
                 ("zeta.py", b"def zeta():\n    pass\n", None),
                 (
                     "pkg/latin.py",
-                    "def latin_name():\n    return 'si'\n".encode("utf-8"),
+                    "# coding: latin-1\n\ndef olé():\n    return 'sí'\n".encode(
+                        "latin-1"
+                    ),
                     None,
                 ),
                 ("tests/skip.py", b"def skip():\n    pass\n", None),
@@ -183,7 +185,7 @@ class GitSourceProviderTest(unittest.TestCase):
 
         self.assertEqual(
             [(source.path, source.encoding) for source in result.sources],
-            [("pkg/latin.py", "utf-8"), ("zeta.py", "utf-8")],
+            [("pkg/latin.py", "iso-8859-1"), ("zeta.py", "utf-8")],
         )
 
     def test_include_roots_limit_files_and_reject_unsafe_paths(self) -> None:
@@ -324,6 +326,15 @@ class GitSnapshotAnalysisTest(unittest.TestCase):
                     ]
                 ),
                 "syntax error in bad.py:1:",
+            ),
+            (
+                tar_bytes(
+                    [
+                        ("good.py", b"def good():\n    pass\n", None),
+                        ("bad.py", b"# coding: ascii\nvalue = '\xff'\n", None),
+                    ]
+                ),
+                "cannot decode bad.py using ascii",
             ),
         )
         for archive, message in cases:
