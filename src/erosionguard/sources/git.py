@@ -223,7 +223,7 @@ class GitSourceProvider:
 
     def _resolve_ref(self, repository: Path, ref: str) -> str:
         result = self._runner.run(
-            ("git", "rev-parse", "--verify", f"{ref}^{{commit}}"),
+            ("git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"),
             cwd=repository,
             timeout_seconds=self._timeout_seconds,
         )

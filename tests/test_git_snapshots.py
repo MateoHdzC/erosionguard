@@ -126,7 +126,13 @@ class GitSourceProviderTest(unittest.TestCase):
         self.assertEqual(
             [call[0] for call in runner.calls],
             [
-                ("git", "rev-parse", "--verify", "feature^{commit}"),
+                (
+                    "git",
+                    "rev-parse",
+                    "--verify",
+                    "--end-of-options",
+                    "feature^{commit}",
+                ),
                 ("git", "archive", "--format=tar", COMMIT),
             ],
         )
@@ -400,7 +406,7 @@ class GitSnapshotAnalysisTest(unittest.TestCase):
             before = self._repository_state(root)
 
             base_result = analyze_git_snapshot(root, base)
-            head_result = analyze_git_snapshot(root, head)
+            head_result = analyze_git_snapshot(root, "HEAD")
 
             after = self._repository_state(root)
             self.assertEqual(after, before)
@@ -419,6 +425,8 @@ class GitSnapshotAnalysisTest(unittest.TestCase):
             self._git(root, "init")
             with self.assertRaisesRegex(GitSnapshotError, "cannot resolve ref missing"):
                 analyze_git_snapshot(root, "missing")
+            with self.assertRaisesRegex(GitSnapshotError, "cannot resolve ref --help"):
+                analyze_git_snapshot(root, "--help")
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(GitSnapshotError, "cannot resolve ref HEAD"):
                 analyze_git_snapshot(temporary, "HEAD")
