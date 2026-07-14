@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 import math
-from pathlib import Path
 import sys
 import unittest
+from dataclasses import FrozenInstanceError
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 

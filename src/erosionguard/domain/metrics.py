@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 import math
+from collections.abc import Iterable
 
 from erosionguard.domain.models import FunctionMetric, SnapshotMetric, function_sort_key
 

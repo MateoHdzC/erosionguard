@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
 import json
 import math
-from typing import Any, Iterable
+from collections.abc import Iterable
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from typing import Any
 
 from erosionguard.domain.comparison import ComparisonReport, FunctionDelta
 from erosionguard.domain.models import FunctionMetric, SnapshotMetric

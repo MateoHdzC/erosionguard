@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import ast
 import io
-from pathlib import PurePosixPath
 import token
 import tokenize
+from pathlib import PurePosixPath
 
 from erosionguard.analysis.complexity import calculate_complexity
 from erosionguard.domain.metrics import calculate_mass

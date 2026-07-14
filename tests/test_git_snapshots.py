@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 import io
-from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from dataclasses import FrozenInstanceError
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
@@ -19,7 +19,6 @@ from erosionguard.sources.git import (
     SubprocessGitCommandRunner,
     analyze_git_snapshot,
 )
-
 
 COMMIT = "a" * 40
 
@@ -85,8 +84,7 @@ class GitRunnerTest(unittest.TestCase):
             cwd=Path("repo"),
             shell=False,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=12.5,
             check=False,
         )
@@ -399,7 +397,6 @@ class GitSnapshotAnalysisTest(unittest.TestCase):
             (root / "second.py").write_text("def second():\n    pass\n")
             self._git(root, "add", "module.py", "second.py")
             self._git(root, "commit", "-m", "head")
-            head = self._git(root, "rev-parse", "HEAD").stdout.decode().strip()
 
             tracked.write_text("DIRTY\n", encoding="utf-8")
             (root / "untracked.txt").write_bytes(b"untracked")
@@ -437,8 +434,7 @@ class GitSnapshotAnalysisTest(unittest.TestCase):
             ["git", *arguments],
             cwd=root,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             check=True,
         )
 

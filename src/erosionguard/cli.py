@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
 from pathlib import Path
-import sys
+from typing import Never
 
 from erosionguard import __version__
 from erosionguard.application import (
@@ -40,7 +41,7 @@ class UsageError(ValueError):
 class Parser(argparse.ArgumentParser):
     """Argument parser that lets the command return documented exit codes."""
 
-    def error(self, message: str) -> None:
+    def error(self, message: str) -> Never:
         raise UsageError(message)
 
 
@@ -130,7 +131,9 @@ def _snapshot_output(arguments: argparse.Namespace, config: ErosionGuardConfig) 
     return render_snapshot_human(result.snapshot, diagnostics=result.diagnostics)
 
 
-def _comparison_output(arguments: argparse.Namespace, config: ErosionGuardConfig) -> tuple[str, bool]:
+def _comparison_output(
+    arguments: argparse.Namespace, config: ErosionGuardConfig
+) -> tuple[str, bool]:
     if arguments.repo is None:
         result = compare_directories(arguments.base, arguments.head, config)
     else:

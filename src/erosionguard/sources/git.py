@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import io
-from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tarfile
 import tokenize
-from typing import Iterable, Protocol
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Protocol
 
 from erosionguard.analysis.python_ast import analyze_python_source
 from erosionguard.domain.metrics import aggregate_snapshot
@@ -71,8 +72,7 @@ class SubprocessGitCommandRunner:
                 cwd=cwd,
                 shell=False,
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 timeout=timeout_seconds,
                 check=False,
             )

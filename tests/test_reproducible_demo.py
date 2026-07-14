@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import sys
+import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
-import sys
-import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 

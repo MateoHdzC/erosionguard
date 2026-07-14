@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import FrozenInstanceError
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
@@ -83,7 +83,7 @@ class DirectorySnapshotTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "utf8.py").write_bytes(
-                "# coding: utf-8\n\ndef café():\n    return '☕'\n".encode("utf-8")
+                "# coding: utf-8\n\ndef café():\n    return '☕'\n".encode()
             )
             (root / "latin.py").write_bytes(
                 "# coding: latin-1\n\ndef olé():\n    return 'sí'\n".encode("latin-1")
