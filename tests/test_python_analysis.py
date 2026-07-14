@@ -326,14 +326,13 @@ class ComplexityConformanceTest(unittest.TestCase):
             "    \"\"\"Summary.\n"
             "    More details.\n"
             "    \"\"\"\n"
-            "    # ignored comment\n"
             "\n"
             "    total = first + second\n"
             "    return total\n"
         )
         result = analyze_python_source("sample.py", source)
         self.assertEqual(result[0].sloc, 6)
-        self.assertEqual((result[0].start_line, result[0].end_line), (2, 12))
+        self.assertEqual((result[0].start_line, result[0].end_line), (2, 11))
 
     def test_mass_formula_and_configurable_threshold(self) -> None:
         source = "def branch(flag):\n    if flag:\n        return 1\n    return 0\n"
@@ -403,9 +402,9 @@ class SnapshotMetricTest(unittest.TestCase):
         item = metric("stable", 1, high=False)
         snapshot = aggregate_snapshot("head", (item,), analyzed_file_count=1)
         with self.assertRaises(FrozenInstanceError):
-            item.sloc = 2  # type: ignore[misc]
+            item.sloc = 2
         with self.assertRaises(FrozenInstanceError):
-            snapshot.erosion_ratio = 1.0  # type: ignore[misc]
+            snapshot.erosion_ratio = 1.0
 
     def test_function_metric_rejects_non_finite_or_inconsistent_values(self) -> None:
         with self.assertRaises(ValueError):

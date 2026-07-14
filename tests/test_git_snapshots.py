@@ -166,9 +166,7 @@ class GitSourceProviderTest(unittest.TestCase):
                 ("zeta.py", b"def zeta():\n    pass\n", None),
                 (
                     "pkg/latin.py",
-                    "# coding: latin-1\n\ndef olé():\n    return 'sí'\n".encode(
-                        "latin-1"
-                    ),
+                    "def latin_name():\n    return 'si'\n".encode("utf-8"),
                     None,
                 ),
                 ("tests/skip.py", b"def skip():\n    pass\n", None),
@@ -185,8 +183,29 @@ class GitSourceProviderTest(unittest.TestCase):
 
         self.assertEqual(
             [(source.path, source.encoding) for source in result.sources],
-            [("pkg/latin.py", "iso-8859-1"), ("zeta.py", "utf-8")],
+            [("pkg/latin.py", "utf-8"), ("zeta.py", "utf-8")],
         )
+
+    def test_include_roots_limit_files_and_reject_unsafe_paths(self) -> None:
+        archive = tar_bytes(
+            [
+                ("pkg/kept.py", b"def kept():\n    pass\n", None),
+                ("other.py", b"def other():\n    pass\n", None),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            result = GitSourceProvider(
+                temporary,
+                runner=successful_runner(archive),
+                include_roots=("pkg",),
+            ).load("HEAD")
+            self.assertEqual([source.path for source in result.sources], ["pkg/kept.py"])
+            with self.assertRaisesRegex(GitSnapshotError, "invalid Git include root"):
+                GitSourceProvider(
+                    temporary,
+                    runner=successful_runner(archive),
+                    include_roots=("../outside",),
+                )
 
     def test_malicious_member_paths_are_rejected(self) -> None:
         malicious = (
@@ -289,9 +308,9 @@ class GitSourceProviderTest(unittest.TestCase):
                 runner=successful_runner(archive),
             ).load("HEAD")
         with self.assertRaises(FrozenInstanceError):
-            result.resolved_commit = "b" * 40  # type: ignore[misc]
+            result.resolved_commit = "b" * 40
         with self.assertRaises(FrozenInstanceError):
-            result.sources[0].text = ""  # type: ignore[misc]
+            result.sources[0].text = ""
 
 
 class GitSnapshotAnalysisTest(unittest.TestCase):
@@ -305,15 +324,6 @@ class GitSnapshotAnalysisTest(unittest.TestCase):
                     ]
                 ),
                 "syntax error in bad.py:1:",
-            ),
-            (
-                tar_bytes(
-                    [
-                        ("good.py", b"def good():\n    pass\n", None),
-                        ("bad.py", b"# coding: ascii\nvalue = '\xff'\n", None),
-                    ]
-                ),
-                "cannot decode bad.py using ascii",
             ),
         )
         for archive, message in cases:

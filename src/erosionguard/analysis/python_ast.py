@@ -63,16 +63,18 @@ def _character_column(line: str, byte_column: int) -> int:
 
 
 def _node_span(
-    node: ast.AST,
+    node: ast.stmt | ast.expr,
     source_lines: tuple[str, ...],
 ) -> tuple[tuple[int, int], tuple[int, int]]:
-    start_line = node.lineno  # type: ignore[attr-defined]
-    start_byte_column = node.col_offset  # type: ignore[attr-defined]
-    decorators = getattr(node, "decorator_list", ())
+    start_line = node.lineno
+    start_byte_column = node.col_offset
+    decorators: list[ast.expr] = []
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        decorators = node.decorator_list
     if decorators:
         start_line = min(decorator.lineno for decorator in decorators)
-    end_line = node.end_lineno  # type: ignore[attr-defined]
-    end_byte_column = node.end_col_offset  # type: ignore[attr-defined]
+    end_line = node.end_lineno
+    end_byte_column = node.end_col_offset
     if end_line is None or end_byte_column is None:
         raise ValueError("AST node does not expose a complete source span")
     start_column = _character_column(
@@ -137,7 +139,7 @@ class _NestedUnitCollector(ast.NodeVisitor):
     """Collect independently owned units without descending into their bodies."""
 
     def __init__(self) -> None:
-        self.nodes: list[ast.AST] = []
+        self.nodes: list[ast.stmt | ast.expr] = []
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self.nodes.append(node)
@@ -154,7 +156,7 @@ class _NestedUnitCollector(ast.NodeVisitor):
 
 def _nested_units(
     node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda,
-) -> tuple[ast.AST, ...]:
+) -> tuple[ast.stmt | ast.expr, ...]:
     collector = _NestedUnitCollector()
     if isinstance(node, ast.Lambda):
         collector.visit(node.body)
@@ -183,7 +185,7 @@ def _physical_sloc(
         if isinstance(first, ast.Expr) and _is_leading_docstring(first):
             excluded_docstring = first
 
-    excluded_nodes: tuple[ast.AST, ...] = _nested_units(node)
+    excluded_nodes: tuple[ast.stmt | ast.expr, ...] = _nested_units(node)
     if excluded_docstring is not None:
         excluded_nodes = (*excluded_nodes, excluded_docstring)
     excluded_spans = tuple(

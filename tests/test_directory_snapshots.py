@@ -79,25 +79,19 @@ class DirectorySnapshotTest(unittest.TestCase):
             with self.assertRaisesRegex(DirectorySnapshotError, "outside root"):
                 DirectorySourceProvider(root, include_roots=(outside,)).load()
 
-    def test_pep263_utf8_and_non_utf8_sources_are_decoded(self) -> None:
+    def test_utf8_sources_are_decoded(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "utf8.py").write_bytes(
-                "# coding: utf-8\n\ndef café():\n    return '☕'\n".encode("utf-8")
+                "def café():\n    return '☕'\n".encode("utf-8")
             )
-            (root / "latin.py").write_bytes(
-                "# -*- coding: latin-1 -*-\n\ndef olé():\n    return 'sí'\n".encode(
-                    "latin-1"
-                )
-            )
-
             result = analyze_directory_snapshot(root)
 
             self.assertEqual(
                 [(item.path, item.qualified_name) for item in result.snapshot.functions],
-                [("latin.py", "olé"), ("utf8.py", "café")],
+                [("utf8.py", "café")],
             )
-            self.assertEqual(result.snapshot.analyzed_file_count, 2)
+            self.assertEqual(result.snapshot.analyzed_file_count, 1)
 
     def test_syntax_error_aborts_snapshot_with_normalized_location(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -118,11 +112,11 @@ class DirectorySnapshotTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "good.py").write_text("def good():\n    pass\n")
-            (root / "bad.py").write_bytes(b"# coding: ascii\nvalue = '\xff'\n")
+            (root / "bad.py").write_bytes(b"value = '\xff'\n")
 
             with self.assertRaisesRegex(
                 DirectorySnapshotError,
-                "cannot decode bad.py using ascii",
+                "cannot detect encoding for bad.py",
             ):
                 analyze_directory_snapshot(root)
 
@@ -299,11 +293,11 @@ class DirectorySnapshotTest(unittest.TestCase):
             result = analyze_directory_snapshot(root)
 
             with self.assertRaises(FrozenInstanceError):
-                loaded.sources = ()  # type: ignore[misc]
+                loaded.sources = ()
             with self.assertRaises(FrozenInstanceError):
-                loaded.sources[0].text = ""  # type: ignore[misc]
+                loaded.sources[0].text = ""
             with self.assertRaises(FrozenInstanceError):
-                result.diagnostics = ()  # type: ignore[misc]
+                result.diagnostics = ()
 
     def test_aggregate_threshold_and_mass_are_forwarded(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

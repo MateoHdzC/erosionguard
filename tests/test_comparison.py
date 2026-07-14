@@ -254,7 +254,7 @@ class PolicyComparisonTest(unittest.TestCase):
         for values in invalid:
             with self.subTest(values=values):
                 with self.assertRaises(ValueError):
-                    PolicyConfig(**values)  # type: ignore[arg-type]
+                    PolicyConfig(**values)
 
     def test_snapshot_threshold_invariant_and_frozen_models(self) -> None:
         inconsistent = function("bad.py", "bad", 11, 1, threshold=10)
@@ -280,11 +280,11 @@ class PolicyComparisonTest(unittest.TestCase):
             ceased_high_complexity=False,
         )
         with self.assertRaises(FrozenInstanceError):
-            report.policy_passed = False  # type: ignore[misc]
+            report.policy_passed = False
         with self.assertRaises(FrozenInstanceError):
-            delta.mass_delta = 0.0  # type: ignore[misc]
+            delta.mass_delta = 0.0
         with self.assertRaises(FrozenInstanceError):
-            PolicyConfig().max_new_high_complexity = 3  # type: ignore[misc]
+            PolicyConfig().max_new_high_complexity = 3
 
     def test_comparison_report_requires_exact_snapshot_identity_coverage(self) -> None:
         stable = function("stable.py", "stable", 1, 1)

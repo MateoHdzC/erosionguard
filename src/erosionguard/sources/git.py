@@ -138,6 +138,31 @@ def _safe_member_path(name: str, *, directory: bool) -> str:
     return candidate
 
 
+def _normalize_include_roots(values: Iterable[str]) -> tuple[str, ...]:
+    roots: set[str] = set()
+    for value in values:
+        normalized = value.replace("\\", "/")
+        path = PurePosixPath(normalized)
+        if (
+            not normalized
+            or path.is_absolute()
+            or ".." in path.parts
+            or (path.parts and path.parts[0].endswith(":"))
+        ):
+            raise GitSnapshotError(f"invalid Git include root: {value}")
+        roots.add(path.as_posix())
+    if not roots:
+        raise GitSnapshotError("at least one Git include root is required")
+    return tuple(sorted(roots))
+
+
+def _is_included(path: str, roots: tuple[str, ...]) -> bool:
+    return any(
+        root == "." or path == root or path.startswith(f"{root}/")
+        for root in roots
+    )
+
+
 class GitSourceProvider:
     """Resolve one ref and load its Python files through one Git archive."""
 
@@ -147,6 +172,7 @@ class GitSourceProvider:
         *,
         runner: GitCommandRunner | None = None,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        include_roots: Iterable[str] = (".",),
         exclude_globs: Iterable[str] = (),
         max_archive_bytes: int = DEFAULT_MAX_ARCHIVE_BYTES,
         max_member_bytes: int = DEFAULT_MAX_MEMBER_BYTES,
@@ -155,6 +181,7 @@ class GitSourceProvider:
         self._repository = Path(repository)
         self._runner = runner or SubprocessGitCommandRunner()
         self._timeout_seconds = timeout_seconds
+        self._include_roots = _normalize_include_roots(include_roots)
         self._exclude_globs = (
             *DEFAULT_EXCLUDE_GLOBS,
             *_normalize_custom_globs(exclude_globs),
@@ -240,6 +267,8 @@ class GitSourceProvider:
                         raise GitSnapshotError(
                             f"Python archive member is not a regular file: {path}"
                         )
+                    if not _is_included(path, self._include_roots):
+                        continue
                     if _is_excluded(path, self._exclude_globs, directory=False):
                         continue
                     if member.size > self._max_member_bytes:
@@ -291,6 +320,7 @@ def analyze_git_snapshot(
     *,
     runner: GitCommandRunner | None = None,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    include_roots: Iterable[str] = (".",),
     exclude_globs: Iterable[str] = (),
     complexity_threshold: int = 10,
 ) -> GitSnapshotResult:
@@ -302,6 +332,7 @@ def analyze_git_snapshot(
         repository,
         runner=runner,
         timeout_seconds=timeout_seconds,
+        include_roots=include_roots,
         exclude_globs=exclude_globs,
     ).load(ref)
     functions: list[FunctionMetric] = []
