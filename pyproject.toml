@@ -8,13 +8,13 @@ version = "0.1.0"
 description = "Offline structural-erosion analysis for Python repositories"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "ErosionGuard contributors" }]
 keywords = ["complexity", "maintainability", "static-analysis"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Environment :: Console",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
